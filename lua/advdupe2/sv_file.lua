@@ -112,11 +112,59 @@ function AdvDupe2.LoadDupe(ply,success,dupe,info,moreinfo)
 	AdvDupe2.ResetOffsets(ply, true)
 end
 
+local UPLOAD_COOLDOWN = 2
+
+-- Max upload size in bytes, from AdvDupe2_MaxFileSize (kilobytes)
+local function MaxUploadBytes()
+	return math.max(GetConVar("AdvDupe2_MaxFileSize"):GetFloat(), 0) * 1024
+end
+
+-- Same permission check the tool itself runs (CanTool for "advdupe2"), aimed at nothing
+local function PlayerCanUpload(ply)
+	local pos = ply:GetPos()
+	local tr = {
+		Hit = false, HitWorld = false, HitNonWorld = false, Entity = NULL,
+		HitPos = pos, StartPos = pos, Normal = Vector(1, 0, 0), HitNormal = Vector(0, 0, 0), Fraction = 1,
+	}
+
+	return hook.Run("CanTool", ply, tr, "advdupe2") ~= false
+end
+
+-- Runs before the server downloads the upload: refuse it without fetching anything
+express.ReceivePreDl("AdvDupe2_ReceiveFile", function(_, ply, _, size)
+	if not IsValid(ply) then return false end
+	if not ply.AdvDupe2 then ply.AdvDupe2 = {} end
+
+	if (ply.AdvDupe2.NextUpload or 0) > CurTime() then return false end
+	ply.AdvDupe2.NextUpload = CurTime() + UPLOAD_COOLDOWN
+
+	if not PlayerCanUpload(ply) then return false end
+
+	if type(size) ~= "number" or size > MaxUploadBytes() then
+		AdvDupe2.Notify(ply, "Duplicator Upload Failed! File is too large.", NOTIFY_ERROR, 5)
+		return false
+	end
+end)
+
 express.Receive("AdvDupe2_ReceiveFile", function(ply, data)
 	if not IsValid(ply) then return end
 	if not ply.AdvDupe2 then ply.AdvDupe2 = {} end
 
-	ply.AdvDupe2.Name = string.match(data.name, "([%w_ ]+)") or "Advanced Duplication"
+	-- The pre-download check is skipped when the size lookup fails, so check again here
+	if (ply.AdvDupe2.NextUploadDecode or 0) > CurTime() then return end
+	ply.AdvDupe2.NextUploadDecode = CurTime() + UPLOAD_COOLDOWN
+
+	if not PlayerCanUpload(ply) then return end
+	if type(data) ~= "table" or type(data.dupe) ~= "string" then
+		AdvDupe2.Notify(ply, "Duplicator Upload Failed!", NOTIFY_ERROR, 5)
+		return
+	end
+	if #data.dupe > MaxUploadBytes() then
+		AdvDupe2.Notify(ply, "Duplicator Upload Failed! File is too large.", NOTIFY_ERROR, 5)
+		return
+	end
+
+	ply.AdvDupe2.Name = string.match(type(data.name) == "string" and data.name or "", "([%w_ ]+)") or "Advanced Duplication"
 
 	local dupe = data.dupe
 
