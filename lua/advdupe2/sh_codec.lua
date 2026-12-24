@@ -381,8 +381,15 @@ local function getInfo(str)
 	end
 	local info = {}
 	local ss = str:sub(1, last - 1)
-	for k, v in ss:gmatch("(.-)\1(.-)\1") do
-		info[k] = v
+	-- Plain searches: a "(.-)\1(.-)\1" pattern takes minutes on a long header without separators
+	local pos = 1
+	while true do
+		local keyEnd = string.find(ss, "\1", pos, true)
+		local valueEnd = keyEnd and string.find(ss, "\1", keyEnd + 1, true)
+		if not valueEnd then break end
+
+		info[ss:sub(pos, keyEnd - 1)] = ss:sub(keyEnd + 1, valueEnd - 1)
+		pos = valueEnd + 1
 	end
 
 	if info.check ~= "\r\n\t\n" then
