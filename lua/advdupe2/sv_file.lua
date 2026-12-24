@@ -164,6 +164,13 @@ express.Receive("AdvDupe2_ReceiveFile", function(ply, data)
 		return
 	end
 
+	-- The decoders for these (Advanced Duplicator 1 and the first two AdvDupe2 formats) take minutes on a crafted file
+	local revision = string.match(data.dupe, "^AD2F(.)")
+	if not revision or string.byte(revision) < 3 then
+		AdvDupe2.Notify(ply, "Duplicator Upload Failed! This dupe's format is too old.", NOTIFY_ERROR, 5)
+		return
+	end
+
 	ply.AdvDupe2.Name = string.match(type(data.name) == "string" and data.name or "", "([%w_ ]+)") or "Advanced Duplication"
 
 	local dupe = data.dupe
