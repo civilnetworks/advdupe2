@@ -119,11 +119,11 @@ local function MaxUploadBytes()
 	return math.max(GetConVar("AdvDupe2_MaxFileSize"):GetFloat(), 0) * 1024
 end
 
--- Same permission check the tool itself runs (CanTool for "advdupe2"), aimed at nothing
+-- Same permission check the tool itself runs (CanTool for "advdupe2"), aimed at the world
 local function PlayerCanUpload(ply)
 	local pos = ply:GetPos()
 	local tr = {
-		Hit = false, HitWorld = false, HitNonWorld = false, Entity = NULL,
+		Hit = true, HitWorld = true, HitNonWorld = false, Entity = game.GetWorld(),
 		HitPos = pos, StartPos = pos, Normal = Vector(1, 0, 0), HitNormal = Vector(0, 0, 0), Fraction = 1,
 	}
 
